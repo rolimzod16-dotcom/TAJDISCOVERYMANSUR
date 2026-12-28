@@ -1,4 +1,5 @@
 const { LANGS, UI, SEO, COUNTRIES, SERVICES, PROFILE } = require('./content');
+const { findSeo, seoImage } = require('./seo');
 const { photo } = require('./catalog');
 
 const SITE_URL = (process.env.SITE_URL || 'https://www.tajdiscovery.com').replace(/\/$/, '');
@@ -21,6 +22,7 @@ function context(lang, db) {
     url: (path) => (lang === 'en' ? path : `/${lang}${path === '/' ? '' : path}`),
     wa: (text) => `https://wa.me/${String(c.whatsapp || '').replace(/\D/g, '')}?text=${encodeURIComponent(text)}`,
     social: db.settings?.social || {},
+    pageSeo: db.pageSeo,
   };
 }
 
@@ -33,6 +35,12 @@ function img(p, { alt = '', sizes = '100vw', eager = false, cls = '' } = {}) {
 
 function layout(x, { path, title, description, body, ld = [], noindex = false, image, preload = '', waText, bar = true }) {
   const abs = (l) => SITE_URL + (l === 'en' ? path : `/${l}${path === '/' ? '' : path}`);
+  const own = findSeo(x.pageSeo, abs(x.lang).slice(SITE_URL.length) || '/');
+  const text = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+  title = text(own.title) || title;
+  description = text(own.description) || description;
+  const keywords = text(own.keywords);
+  const ogImage = seoImage(own.ogImage, SITE_URL) || new URL(image || '/img/og.jpg', SITE_URL).href;
   const nav = [['tours', '/tours'], ['services', '/services'], ['faq', '/faq'], ['about', '/about'], ['contact', '/contact']];
   const links = nav.map(([k, p]) => `<a href="${x.url(p)}"${path === p ? ' aria-current="page"' : ''}>${x.t(k)}</a>`).join('');
   const names = { en: 'English', ru: 'Русский', tg: 'Тоҷикӣ' };
@@ -45,7 +53,7 @@ function layout(x, { path, title, description, body, ld = [], noindex = false, i
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-<meta name="description" content="${esc(description)}">
+<meta name="description" content="${esc(description)}">${keywords ? `\n<meta name="keywords" content="${esc(keywords)}">` : ''}
 ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${abs(x.lang)}">
 ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${abs(l)}">`).join('\n')}
 <link rel="alternate" hreflang="x-default" href="${abs('en')}">`}
@@ -56,7 +64,7 @@ ${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${abs(l)}">`).jo
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${abs(x.lang)}">
-<meta property="og:image" content="${esc(new URL(image || '/img/og.jpg', SITE_URL).href)}">
+<meta property="og:image" content="${esc(ogImage)}">
 <meta property="og:locale" content="${{ en: 'en_GB', ru: 'ru_RU', tg: 'tg_TJ' }[x.lang]}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

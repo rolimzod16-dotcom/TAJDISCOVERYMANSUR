@@ -8,6 +8,7 @@ const { readDb, writeDb, nextId, computeStats } = require('./db');
 const auth = require('./auth');
 const site = require('./site/routes');
 const { notifyLead } = require('./notify');
+const { seoPath } = require('./site/seo');
 const { UPLOADS_DIR, saveUpload, getUpload } = require('./storage');
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -517,9 +518,12 @@ app.delete('/api/testimonials/:id', async (req, res) => {
 app.get('/api/page-seo', async (_req, res) => sendJson(res, (await readDb()).pageSeo || []));
 app.post('/api/page-seo', async (req, res) => {
   const db = await readDb();
-  const item = { ...req.body, id: req.body.id || Date.now() };
-  if (!db.pageSeo) db.pageSeo = [];
-  db.pageSeo.push(item);
+  if (!String(req.body?.pagePath || '').trim()) return sendJson(res, { error: 'Page path is required' }, 400);
+  const pagePath = seoPath(req.body.pagePath);
+  // The admin form sends edits without an id, so one page keeps one entry.
+  const same = (db.pageSeo || []).filter((p) => seoPath(p.pagePath) === pagePath);
+  const item = { ...req.body, pagePath, id: same[0]?.id || req.body.id || Date.now() };
+  db.pageSeo = [...(db.pageSeo || []).filter((p) => !same.includes(p)), item];
   await writeDb(db);
   sendJson(res, item, 201);
 });

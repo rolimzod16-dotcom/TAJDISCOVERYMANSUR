@@ -56,6 +56,41 @@ test('old addresses redirect, unknown ones are 404', async () => {
   for (const p of ['/nope', '/tours/nope', '/ru/nope', '/services/constructor']) assert.equal((await get(p)).status, 404, p);
 });
 
+test('SEO settings from the admin change the page, and an edit replaces the entry', async () => {
+  assert.equal((await post('/api/page-seo', { pagePath: '/faq', title: 'x' })).status, 401);
+  const signIn = await post('/api/admin/verify', { password: 'test-password' });
+  const cookie = signIn.headers.get('set-cookie').split(';')[0];
+  const save = async (body) => { const r = await post('/api/page-seo', body, { cookie }); return [r.status, await r.json()]; };
+  const list = async () => (await (await get('/api/page-seo')).json());
+  const html = async (p) => (await get(p)).text();
+  const before = await html('/faq'), ruBefore = await html('/ru/faq'), start = (await list()).length;
+  assert.equal((await save({ pagePath: ' ', title: 'x' }))[0], 400);
+
+  const [, first] = await save({ pagePath: 'https://www.tajdiscovery.com/faq/', title: 'Old', description: '', ogImage: 'http://[bad' });
+  await save({ pagePath: '/faq', title: 'My <b> title', description: '', ogImage: 'javascript:alert(1)', keywords: 'a, "b"' });
+  assert.equal((await list()).length, start + 1);
+  const faq = await html('/faq'), pickDesc = (h) => h.match(/name="description" content="(.*?)"/)[1];
+  assert.match(faq, /<title>My &lt;b&gt; title<\/title>/);
+  assert.match(faq, /name="keywords" content="a, &quot;b&quot;"/);
+  assert.equal(pickDesc(faq), pickDesc(before));
+  assert.match(faq, /og:image" content="https:\/\/www\.tajdiscovery\.com\/img\/og\.jpg"/);
+  assert.equal(await html('/ru/faq'), ruBefore);
+
+  await save({ pagePath: '/ru', title: 'Моя главная', description: 'Описание', ogImage: '/img/x.jpg' });
+  assert.match(await html('/ru'), /<title>Моя главная<[^]*og:image" content="https:\/\/www\.tajdiscovery\.com\/img\/x\.jpg"/);
+  assert.doesNotMatch(await html('/'), /Моя главная/);
+
+  await save({ pagePath: '/tours/*', title: 'All tours' });
+  await save({ pagePath: '/tours/khatlon-and-sughd', title: 'Khatlon' });
+  assert.match(await html('/tours/khatlon-and-sughd'), /<title>Khatlon</);
+  assert.match(await html('/tours/trans-pamir-osh-to-dushanbe'), /<title>All tours</);
+  assert.doesNotMatch(await html('/tours'), /<title>All tours</);
+
+  for (const e of await list()) assert.equal((await get(`/api/page-seo/${e.id}`, { method: 'DELETE', headers: { cookie } })).status, 200);
+  assert.equal(await html('/faq'), before);
+  assert.ok(first.id);
+});
+
 test('every page in the sitemap is complete', async () => {
   const xml = await (await get('/sitemap.xml')).text();
   const paths = [...xml.matchAll(/<loc>https:\/\/www\.tajdiscovery\.com([^<]*)</g)].map((m) => m[1] || '/');
