@@ -180,6 +180,16 @@ textarea { resize: vertical; }
 .split { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
 .split h1 { margin-bottom: 18px; }
 .split img { border-radius: var(--r); aspect-ratio: 4 / 3; object-fit: cover; width: 100%; }
+.guide > section, .guide > .lead, .guide > .note { max-width: 70ch; }
+.guide > section { margin-top: 38px; }
+.guide > section h2 { font-size: 1.7rem; margin-bottom: 14px; }
+.guide li { margin-bottom: 8px; }
+.guide .profile-scroll { margin-top: 28px; }
+.months { margin: 0; }
+.months div { display: grid; grid-template-columns: 180px 1fr; gap: 4px 20px; padding: 12px 0; border-top: 1px solid var(--line); }
+.months dt { font-weight: 600; color: var(--ink); }
+.months dd { margin: 0; }
+@media (max-width: 640px) { .months div { grid-template-columns: 1fr; } }
 .message { min-height: 56vh; padding-top: 80px; }
 
 .foot { background: var(--ink); color: #c9d7df; padding-block: 46px 28px; }

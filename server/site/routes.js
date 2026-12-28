@@ -4,6 +4,7 @@ const { notifyLead } = require('../notify');
 const { listTours, findTour, clean } = require('./catalog');
 const { LANGS, COUNTRIES, SERVICES } = require('./content');
 const view = require('./render');
+const { GUIDES, GUIDE_LANGS } = require('./guides');
 
 const router = express.Router();
 const LENGTHS = { short: (d) => d <= 7, mid: (d) => d >= 8 && d <= 10, long: (d) => d >= 11 };
@@ -59,6 +60,13 @@ page('/destinations/:slug', ({ req, res, x, tours }) => {
 page('/services', ({ x, tours }) => view.services(x, tours));
 page('/services/:slug', ({ req, x }) => (Object.hasOwn(SERVICES, req.params.slug) ? view.servicePage(x, req.params.slug) : null));
 page('/faq', ({ x, tours }) => view.faqPage(x, FAQ[x.i], tours));
+page('/guides', ({ res, x, tours }) => (GUIDE_LANGS.includes(x.lang) ? view.guideList(x, tours) : void res.redirect(302, '/ru/guides')));
+page('/guides/:slug', ({ req, res, x, tours }) => {
+  const slug = req.params.slug;
+  if (!Object.hasOwn(GUIDES, slug)) return null;
+  if (!GUIDE_LANGS.includes(x.lang)) { res.redirect(302, `/ru/guides/${slug}`); return null; }
+  return view.guidePage(x, slug, tours);
+});
 page('/about', ({ x, tours }) => view.about(x, tours));
 page('/contact', ({ x, tours }) => view.contact(x, tours));
 page('/thanks', ({ x }) => view.message(x, { title: x.t('thanksTitle'), text: x.t('thanksText'), path: '/thanks' }));
@@ -101,13 +109,17 @@ router.post('/api/inquiry', express.urlencoded({ extended: false, limit: '20kb' 
 
 router.get('/sitemap.xml', wrap(async (_req, res) => {
   const tours = listTours(await readDb(), 'en');
-  const paths = ['/', '/tours', ...tours.map((t) => `/tours/${t.slug}`), ...Object.keys(COUNTRIES).map((c) => `/destinations/${c}`), '/services', ...Object.keys(SERVICES).map((s) => `/services/${s}`), '/faq', '/about', '/contact'];
+  const paths = ['/', '/tours', ...tours.map((t) => `/tours/${t.slug}`), ...Object.keys(COUNTRIES).map((c) => `/destinations/${c}`), '/services', ...Object.keys(SERVICES).map((s) => `/services/${s}`), '/guides', ...Object.keys(GUIDES).map((g) => `/guides/${g}`), '/faq', '/about', '/contact'];
   const loc = (l, p) => view.SITE_URL + (l === 'en' ? p : `/${l}${p === '/' ? '' : p}`);
-  const alt = (p) => LANGS.map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${loc(l, p)}"/>`).join('');
+  const langsOf = (p) => (p.startsWith('/guides') ? GUIDE_LANGS : LANGS);
+  const alt = (p) => langsOf(p).map((l) => `<xhtml:link rel="alternate" hreflang="${l}" href="${loc(l, p)}"/>`).join('');
   res.set('Cache-Control', 'public, s-maxage=3600').type('application/xml').send(
-    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${paths.flatMap((p) => LANGS.map((l) => `<url><loc>${loc(l, p)}</loc>${alt(p)}</url>`)).join('\n')}\n</urlset>\n`
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${paths.flatMap((p) => langsOf(p).map((l) => `<url><loc>${loc(l, p)}</loc>${alt(p)}</url>`)).join('\n')}\n</urlset>\n`
   );
 }));
+
+// Proves to Bing and Yandex that a page list sent through indexnow.org comes from this site. Public by design.
+router.get('/521e0da5a61b7e62f9b1975fccbdde67.txt', (_req, res) => res.type('text/plain').send('521e0da5a61b7e62f9b1975fccbdde67'));
 
 router.get('/robots.txt', (_req, res) => {
   const live = !process.env.VERCEL_ENV || process.env.VERCEL_ENV === 'production';

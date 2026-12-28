@@ -1,5 +1,6 @@
 const { LANGS, UI, SEO, COUNTRIES, SERVICES, PROFILE } = require('./content');
 const { findSeo, seoImage } = require('./seo');
+const { GUIDES, GUIDE_LANGS, CHECKED, TOUR_SEO } = require('./guides');
 const { photo } = require('./catalog');
 
 const SITE_URL = (process.env.SITE_URL || 'https://www.tajdiscovery.com').replace(/\/$/, '');
@@ -33,7 +34,7 @@ function img(p, { alt = '', sizes = '100vw', eager = false, cls = '' } = {}) {
   return `<img class="${cls}" src="${esc(p.src)}"${set}${dims} alt="${esc(alt)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy" decoding="async"'}>`;
 }
 
-function layout(x, { path, title, description, body, ld = [], noindex = false, image, preload = '', waText, bar = true }) {
+function layout(x, { path, title, description, body, ld = [], noindex = false, image, preload = '', waText, bar = true, only = LANGS }) {
   const abs = (l) => SITE_URL + (l === 'en' ? path : `/${l}${path === '/' ? '' : path}`);
   const own = findSeo(x.pageSeo, abs(x.lang).slice(SITE_URL.length) || '/');
   const text = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
@@ -44,7 +45,7 @@ function layout(x, { path, title, description, body, ld = [], noindex = false, i
   const nav = [['tours', '/tours'], ['services', '/services'], ['faq', '/faq'], ['about', '/about'], ['contact', '/contact']];
   const links = nav.map(([k, p]) => `<a href="${x.url(p)}"${path === p ? ' aria-current="page"' : ''}>${x.t(k)}</a>`).join('');
   const names = { en: 'English', ru: 'Русский', tg: 'Тоҷикӣ' };
-  const langs = LANGS.map((l) => `<a href="${l === 'en' ? path : `/${l}${path === '/' ? '' : path}`}" hreflang="${l}" lang="${l}"${l === x.lang ? ' aria-current="true"' : ''}>${names[l]}</a>`).join('');
+  const langs = LANGS.map((l) => `<a href="${(only.includes(l) ? abs(l) : `${SITE_URL}/${l}`).slice(SITE_URL.length) || '/'}" hreflang="${l}" lang="${l}"${l === x.lang ? ' aria-current="true"' : ''}>${names[l]}</a>`).join('');
   const wa = esc(x.wa(waText || x.t('waHello')));
   const telegram = x.c.telegram ? `https://t.me/${String(x.c.telegram).replace(/^@/, '')}` : '';
   return `<!doctype html>
@@ -55,7 +56,7 @@ function layout(x, { path, title, description, body, ld = [], noindex = false, i
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">${keywords ? `\n<meta name="keywords" content="${esc(keywords)}">` : ''}
 ${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${abs(x.lang)}">
-${LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${abs(l)}">`).join('\n')}
+${only.map((l) => `<link rel="alternate" hreflang="${l}" href="${abs(l)}">`).join('\n')}
 <link rel="alternate" hreflang="x-default" href="${abs('en')}">`}
 <meta name="yandex-verification" content="4066082b09555041">
 <meta name="theme-color" content="#0f2b3d">
@@ -72,7 +73,7 @@ ${preload}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&display=swap">
-<link rel="stylesheet" href="/css/site.css?v=1">
+<link rel="stylesheet" href="/css/site.css?v=2">
 <script src="/js/site.js?v=1" defer></script>
 ${ld.map(jsonLd).join('\n')}
 </head>
@@ -91,7 +92,7 @@ ${ld.map(jsonLd).join('\n')}
 <footer class="foot">
   <div class="wrap foot-in">
     <div><a class="logo" href="${x.url('/')}">TajDiscovery</a><p>${x.t('footer')}</p></div>
-    <nav aria-label="TajDiscovery">${links}</nav>
+    <nav aria-label="TajDiscovery">${links}${GUIDE_LANGS.includes(x.lang) ? `<a href="${x.url('/guides')}">${x.t('guides')}</a>` : ''}</nav>
     <div class="foot-contact">
       ${x.c.phone ? `<a href="tel:${esc(x.c.phone.replace(/[^\d+]/g, ''))}">${esc(x.c.phone)}</a>` : ''}
       ${x.c.email ? `<a href="mailto:${esc(x.c.email)}">${esc(x.c.email)}</a>` : ''}
@@ -236,7 +237,8 @@ function home(x, { tours, faqs, reviews }) {
 </section>
 ${reviews.length ? `<section class="sec tint"><div class="wrap"><div class="head"><h2>${x.t('reviewsTitle')}</h2></div><div class="grid">${reviews.slice(0, 3).map((r) => `<figure class="review"><blockquote>${esc(r.quote || r.text || r.content)}</blockquote><figcaption>${esc([r.name, r.country || r.location].filter(Boolean).join(', '))}</figcaption></figure>`).join('')}</div></div></section>` : ''}
 <section class="sec wrap"><div class="head"><h2>${x.t('servicesTitle')}</h2></div>${serviceCards(x)}</section>
-<section class="sec wrap narrow"><div class="head"><h2>${x.t('faqTitle')}</h2></div>${faqList(faqs.slice(0, 5))}<p><a class="link" href="${x.url('/faq')}">${x.t('allFaq')}</a></p></section>
+${GUIDE_LANGS.includes(x.lang) ? `<section class="sec tint"><div class="wrap"><div class="head"><h2>${x.t('guides')}</h2></div>${guideCards(x)}</div></section>
+` : ''}<section class="sec wrap narrow"><div class="head"><h2>${x.t('faqTitle')}</h2></div>${faqList(faqs.slice(0, 5))}<p><a class="link" href="${x.url('/faq')}">${x.t('allFaq')}</a></p></section>
 ${requestSection(x, { tours })}`;
   return layout(x, {
     path: '/', title, description, body,
@@ -289,14 +291,39 @@ function tourPage(x, tour, others) {
   </div>
 </article>
 <section class="sec tint"><div class="wrap"><div class="head"><h2>${x.t('similar')}</h2></div><div class="grid">${others.map((t) => card(x, t)).join('')}</div></div></section>`;
+  const [seoTitle, seoText] = TOUR_SEO[tour.id]?.[x.i] || [];
   return layout(x, {
-    path, title: `${cut(tour.name + suffix, 58)} | TajDiscovery`, description: cut(tour.description.length < 110 ? [tour.description, tour.place, ...facts(x, tour)].join(' ').trim() : tour.description, 158), body, image: tour.photo?.src, waText,
+    path, title: `${cut((seoTitle || tour.name) + suffix, 58)} | TajDiscovery`, description: seoText || cut(tour.description.length < 110 ? [tour.description, tour.place, ...facts(x, tour)].join(' ').trim() : tour.description, 158), body, image: tour.photo?.src, waText,
     ld: [bc.ld, {
       '@context': 'https://schema.org', '@type': 'TouristTrip', name: tour.name, description: cut(tour.description, 500), url: SITE_URL + x.url(path),
       ...(tour.photo ? { image: new URL(tour.photo.src, SITE_URL).href } : {}),
       ...(tour.itinerary.length ? { itinerary: { '@type': 'ItemList', itemListElement: tour.itinerary.map((d, k) => ({ '@type': 'ListItem', position: k + 1, name: d.title })) } } : {}),
       provider: { '@id': `${SITE_URL}/#agency`, '@type': 'TravelAgency', name: 'TajDiscovery', url: `${SITE_URL}/` },
     }],
+  });
+}
+
+const guideCards = (x, skip) => `<ul class="services">${Object.entries(GUIDES).filter(([slug]) => slug !== skip).map(([slug, g]) => `<li><a href="${x.url(`/guides/${slug}`)}">${g.title[x.i]}</a><p>${g.lead[x.i]}</p></li>`).join('')}</ul>`;
+
+function guideList(x, tours) {
+  const bc = crumbs(x, [[x.t('guides'), '/guides']]);
+  return layout(x, { path: '/guides', only: GUIDE_LANGS, title: `${x.t('guides')}: ${x.pick(COUNTRIES.tajikistan.name)} | TajDiscovery`, description: x.t('guidesText'), ld: [bc.ld],
+    body: `<section class="page wrap">${bc.html}<h1>${x.t('guides')}</h1><p class="lead">${x.t('guidesText')}</p>${guideCards(x)}</section>${requestSection(x, { tours })}` });
+}
+
+function guidePage(x, slug, tours) {
+  const g = GUIDES[slug], i = x.i, path = `/guides/${slug}`;
+  const bc = crumbs(x, [[x.t('guides'), '/guides'], [g.title[i], path]]);
+  const link = (s) => s.replace(/\[\[([^|\]]+)\|([^\]]+)\]\]/g, (_, to, label) => (to.startsWith('http') ? `<a href="${to}" rel="noopener">${label}</a>` : `<a href="${x.url(to)}">${label}</a>`));
+  const part = (s) => `<section><h2>${s.h[i]}</h2>${(s.p?.[i] || []).map((p) => `<p>${link(p)}</p>`).join('')}${s.ul ? `<ul>${s.ul[i].map((l) => `<li>${link(l)}</li>`).join('')}</ul>` : ''}${s.rows ? `<dl class="months">${s.rows[i].map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>` : ''}</section>`;
+  const fit = g.tours.map((id) => tours.find((t) => t.id === id)).filter(Boolean);
+  const [title, description] = g.seo[i];
+  return layout(x, {
+    path, only: GUIDE_LANGS, title: `${title} | TajDiscovery`, description,
+    ld: [bc.ld, { '@context': 'https://schema.org', '@type': 'Article', headline: g.title[i], description, inLanguage: x.lang, datePublished: g.date, dateModified: g.date, image: `${SITE_URL}/img/og.jpg`, mainEntityOfPage: SITE_URL + x.url(path), author: { '@type': 'Organization', name: 'TajDiscovery', url: `${SITE_URL}/` }, publisher: { '@type': 'Organization', name: 'TajDiscovery', url: `${SITE_URL}/` } }],
+    body: `<article class="page wrap guide">${bc.html}<h1>${g.title[i]}</h1><p class="lead">${g.lead[i]}</p>${g.checked ? `<p class="note">${x.t('checked').replace('{d}', CHECKED[i])}</p>` : ''}${g.profile ? profile(x) : ''}${g.parts.map(part).join('')}</article>
+${fit.length ? `<section class="sec tint"><div class="wrap"><div class="head"><h2>${x.t('guideTours')}</h2></div><div class="grid">${fit.map((t) => card(x, t)).join('')}</div></div></section>` : ''}
+<section class="sec wrap"><div class="head"><h2>${x.t('guides')}</h2></div>${guideCards(x, slug)}</section>${requestSection(x, { tours })}`,
   });
 }
 
@@ -344,4 +371,4 @@ function message(x, { title, text, path }) {
     body: `<section class="page wrap narrow message"><h1>${title}</h1><p class="lead">${text}</p><div class="acts"><a class="btn" href="${x.url('/tours')}">${x.t('allTours')}</a><a class="btn wa" href="${esc(x.wa(x.t('waHello')))}" rel="noopener">${x.t('whatsapp')}</a></div><span id="request"></span></section>` });
 }
 
-module.exports = { SITE_URL, context, home, tourList, tourPage, services, servicePage, faqPage, about, contact, message };
+module.exports = { SITE_URL, context, home, tourList, tourPage, services, servicePage, faqPage, about, contact, message, guideList, guidePage };
