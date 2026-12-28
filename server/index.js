@@ -17,18 +17,13 @@ async function start() {
     console.log('Database: local JSON (data/db.json)');
   }
 
-  app.use(express.static(PUBLIC_DIR));
+  const web = express();
+  web.use(express.static(PUBLIC_DIR, { index: false }));
+  web.get(/^\/admin(\/.*)?$/, (_req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
+  web.use(app);
 
-  app.get('*', (req, res) => {
-    if (req.path.startsWith('/api/')) {
-      return res.status(404).json({ error: 'Not found' });
-    }
-    res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
-  });
-
-  app.listen(PORT, () => {
+  web.listen(PORT, () => {
     console.log(`TajDiscovery running at http://localhost:${PORT}`);
-    console.log(`Admin password: ${process.env.ADMIN_PASSWORD || 'tajdiscovery2026'}`);
   });
 }
 

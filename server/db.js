@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { getPool, usePostgres } = require('./pg');
 
-const DB_PATH = path.join(__dirname, '..', 'data', 'db.json');
+const DB_PATH = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'db.json');
 
 function readJsonFile() {
   return JSON.parse(fs.readFileSync(DB_PATH, 'utf8'));

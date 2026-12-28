@@ -5,16 +5,20 @@ const fs = require('fs');
 const multer = require('multer');
 const { v4: uuidv4 } = require('uuid');
 const { readDb, writeDb, nextId, computeStats } = require('./db');
+const auth = require('./auth');
+const site = require('./site/routes');
+const { notifyLead } = require('./notify');
 const { UPLOADS_DIR, saveUpload, getUpload } = require('./storage');
 
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'tajdiscovery2026';
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
 fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 
 const app = express();
 
+app.disable('x-powered-by');
 app.use(cors());
+app.use(auth.guard);
 
 const upload = multer({
   storage: multer.diskStorage({
@@ -424,9 +428,10 @@ app.post('/api/bookings', async (req, res) => {
   const { name, email, tourName } = req.body || {};
   if (!name || !email || !tourName) return sendJson(res, { error: 'name, email, and tourName are required' }, 400);
   const db = await readDb();
-  const booking = { ...req.body, id: await nextId(db, 'booking'), status: req.body.status || 'pending', createdAt: new Date().toISOString() };
+  const booking = { ...req.body, id: await nextId(db, 'booking'), status: 'new', createdAt: new Date().toISOString() };
   db.bookings.push(booking);
   await writeDb(db);
+  await notifyLead(db, booking);
   sendJson(res, booking, 201);
 });
 app.put('/api/bookings/:id', async (req, res) => {
@@ -459,7 +464,10 @@ app.post('/api/inquiries', async (req, res) => {
 
 app.get('/api/settings', async (req, res) => {
   const lang = getRequestLang(req);
-  sendJson(res, localizeSettings((await readDb()).settings, lang));
+  const settings = localizeSettings((await readDb()).settings, lang);
+  if (auth.isAdmin(req)) return sendJson(res, settings);
+  const { notifications, ...publicSettings } = settings;
+  sendJson(res, publicSettings);
 });
 app.put('/api/settings/:section', async (req, res) => {
   const db = await readDb();
@@ -525,10 +533,8 @@ app.delete('/api/page-seo/:id', async (req, res) => {
 });
 
 app.get('/api/stats', async (_req, res) => sendJson(res, computeStats(await readDb())));
-app.post('/api/admin/verify', (req, res) => {
-  const { password } = req.body || {};
-  if (password === ADMIN_PASSWORD) return sendJson(res, { valid: true });
-  sendJson(res, { valid: false }, 401);
-});
+app.post('/api/admin/verify', auth.verify);
+
+app.use(site);
 
 module.exports = app;
